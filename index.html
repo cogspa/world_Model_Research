@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>World Model Ecosystem Euler Diagram</title>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        :root {
+            --bg: #050816;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --panel: rgba(11, 17, 34, 0.82);
+            --panel-strong: rgba(11, 17, 34, 0.95);
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #0f1e40 0%, #050816 60%, #020617 100%);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overflow: hidden;
+            letter-spacing: -0.011em;
+        }
+
+        .page {
+            width: 100vw;
+            height: 100vh;
+            display: grid;
+            grid-template-rows: auto 1fr;
+        }
+
+        header {
+            padding: 24px 34px 10px;
+            text-align: center;
+            z-index: 5;
+        }
+
+        h1 {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            margin: 0;
+            font-size: clamp(28px, 3.5vw, 44px);
+            line-height: 1.15;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #ffffff 40%, #bfdbfe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+
+        .subtitle {
+            margin: 12px auto 0;
+            max-width: 980px;
+            color: var(--muted);
+            font-size: 14.5px;
+            line-height: 1.6;
+            font-weight: 400;
+        }
+        
+        .subtitle strong {
+            color: #f8fafc;
+            font-weight: 600;
+        }
+
+        #chart {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .domain-circle {
+            mix-blend-mode: screen;
+            filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45));
+            cursor: pointer;
+            transition: stroke-width 180ms ease, filter 180ms ease, opacity 180ms ease;
+        }
+
+        .domain-circle:hover {
+            stroke-width: 6px;
+            filter: drop-shadow(0 20px 40px rgba(255, 255, 255, 0.22));
+        }
+
+        .domain-label {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            fill: white;
+            font-weight: 800;
+            font-size: 17px;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #020617;
+            stroke-width: 5px;
+            stroke-linejoin: round;
+            pointer-events: none;
+            letter-spacing: -0.02em;
+        }
+
+        .domain-score {
+            font-family: 'Inter', system-ui, sans-serif;
+            fill: #cbd5e1;
+            font-size: 11.5px;
+            font-weight: 600;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #020617;
+            stroke-width: 4px;
+            stroke-linejoin: round;
+            pointer-events: none;
+            letter-spacing: 0.01em;
+        }
+
+        .domain-sub {
+            font-family: 'Inter', system-ui, sans-serif;
+            fill: #94a3b8;
+            font-size: 10px;
+            font-weight: 500;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #020617;
+            stroke-width: 3.5px;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+
+        .connector {
+            stroke: rgba(255, 255, 255, 0.6);
+            stroke-linecap: round;
+            stroke-dasharray: 6 8;
+            fill: none;
+            pointer-events: none;
+        }
+
+        .overlap-label {
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            fill: #ffffff;
+            font-weight: 800;
+            font-size: 11.5px;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #020617;
+            stroke-width: 4.5px;
+            stroke-linejoin: round;
+            pointer-events: none;
+            letter-spacing: -0.01em;
+        }
+
+        .overlap-hotspot {
+            fill: rgba(255, 255, 255, 0.04);
+            stroke: rgba(255, 255, 255, 0.22);
+            stroke-width: 1.5;
+            stroke-dasharray: 4 6;
+            cursor: pointer;
+            transition: fill 140ms ease, stroke 140ms ease;
+        }
+
+        .overlap-hotspot:hover {
+            fill: rgba(255, 255, 255, 0.15);
+            stroke: rgba(255, 255, 255, 0.65);
+        }
+
+        .overlap-sub {
+            font-family: 'Inter', system-ui, sans-serif;
+            fill: #93c5fd;
+            font-weight: 600;
+            font-size: 10px;
+            text-anchor: middle;
+            paint-order: stroke;
+            stroke: #020617;
+            stroke-width: 4px;
+            stroke-linejoin: round;
+            pointer-events: none;
+        }
+
+        .tooltip {
+            position: absolute;
+            max-width: 360px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: rgba(11, 17, 34, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(-50%, -112%);
+            transition: opacity 160ms ease, transform 160ms ease;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 13px;
+            line-height: 1.55;
+            z-index: 100;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            color: #cbd5e1;
+        }
+
+        .tooltip strong {
+            display: block;
+            color: white;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .tooltip .meta {
+            color: #60a5fa;
+            margin-bottom: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .tooltip ul {
+            margin: 8px 0;
+            padding-left: 18px;
+            color: #cbd5e1;
+        }
+
+        .tooltip li {
+            margin-bottom: 5px;
+        }
+
+        /* Collapsible Panels Design */
+        .panel {
+            position: absolute;
+            width: 380px;
+            border-radius: 20px;
+            background: var(--panel);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            color: #cbd5e1;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            overflow: hidden;
+            z-index: 3;
+        }
+
+        .panel:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            background: var(--panel-strong);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            cursor: grab;
+            user-select: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            transition: background-color 0.2s ease;
+        }
+
+        .panel-header:active {
+            cursor: grabbing;
+        }
+
+        .panel.dragging {
+            opacity: 0.95;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(59, 130, 246, 0.4);
+            transform: scale(1.01);
+            transition: opacity 0.1s ease, transform 0.1s ease, box-shadow 0.1s ease !important;
+            z-index: 1000;
+        }
+
+        .panel-header:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .panel.collapsed .panel-header {
+            border-bottom-color: transparent;
+        }
+
+        .panel-header h3 {
+            margin: 0;
+            color: white;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            font-size: 14.5px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+
+        .toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .panel .chevron {
+            transform: rotate(-180deg);
+            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+        }
+
+        .panel.collapsed .chevron {
+            transform: rotate(0deg);
+        }
+
+        .panel-content {
+            display: grid;
+            grid-template-rows: 1fr;
+            transition: grid-template-rows 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .panel.collapsed .panel-content {
+            grid-template-rows: 0fr;
+        }
+
+        .panel-body {
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .panel-body-inner {
+            padding: 16px 18px;
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+
+        .panel-body-inner strong {
+            color: white;
+        }
+
+        .stats {
+            left: 24px;
+            bottom: 22px;
+        }
+
+        .details {
+            right: 24px;
+            top: 18px;
+            min-height: 180px;
+        }
+
+        .legend {
+            right: 24px;
+            bottom: 22px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1.2fr auto auto;
+            gap: 8px 12px;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .swatch {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .link-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+        .link-list a,
+        .small-link {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .link-list a:hover,
+        .small-link:hover {
+            background: rgba(59, 130, 246, 0.16);
+            border-color: #60a5fa;
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.08);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+        }
+
+        .toolbar {
+            position: absolute;
+            left: 50%;
+            top: 18px;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 4;
+            padding: 8px;
+            border-radius: 999px;
+            background: rgba(11, 17, 34, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .toolbar button {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 12.5px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .toolbar button:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .toolbar button:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 1050px) {
+            body {
+                overflow: auto;
+            }
+
+            .page {
+                height: auto;
+                min-height: 100vh;
+            }
+
+            #chart {
+                height: 820px;
+            }
+
+            .panel {
+                position: static;
+                width: auto;
+                margin: 16px 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page">
+        <header>
+            <h1>World Model Ecosystem: Weight + USD Alignment</h1>
+            <div class="subtitle">
+                Interactive Euler-style map using <strong>estimated concept scores</strong>, not measured market data.
+                Circle size = <strong>Ecosystem Weight</strong>, a heuristic proxy for maturity, adoption, research
+                visibility, and industry relevance. <strong>USD Alignment</strong> estimates how strongly each domain
+                appears to connect to OpenUSD, scene graphs, simulation-ready 3D data, or USD-based workflows. Physical
+                overlap = meaningful workflow or research overlap.
+            </div>
+        </header>
+
+        <main id="chart">
+            <div class="toolbar" aria-label="Zoom controls">
+                <button id="zoomIn">Zoom in</button>
+                <button id="zoomOut">Zoom out</button>
+                <button id="resetZoom">Reset view</button>
+            </div>
+            <div class="tooltip" id="tooltip"></div>
+            
+            <!-- Dynamic Details Panel -->
+            <div class="panel details" id="detailsPanel">
+                <div class="panel-header" onclick="togglePanel('detailsPanel')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="color: #60a5fa;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                        Domain Details
+                    </h3>
+                    <button class="toggle-btn" aria-label="Toggle details">
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="chevron"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                </div>
+                <div class="panel-content">
+                    <div class="panel-body">
+                        <div class="panel-body-inner" id="detailsBody">
+                            <strong>Click a domain circle</strong><br>
+                            Select a circle to see the closest governing body, standards organization, or official ecosystem links.
+                            Not every domain has a single authority.
+                            <div class="pill" style="margin-top: 12px;">No umbrella world-model consortium found</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Score Guide Panel -->
+            <div class="panel stats" id="statsPanel">
+                <div class="panel-header" onclick="togglePanel('statsPanel')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="color: #10b981;"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                        Score guide
+                    </h3>
+                    <button class="toggle-btn" aria-label="Toggle score guide">
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="chevron"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                </div>
+                <div class="panel-content">
+                    <div class="panel-body">
+                        <div class="panel-body-inner">
+                            <div style="margin-bottom:12px; color: #94a3b8;">These are estimated placeholder scores. Weight = maturity/adoption signal. USD = current OpenUSD alignment.</div>
+                            <div class="stats-grid" id="statsGrid"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map Reading Guide Panel -->
+            <div class="panel legend" id="legendPanel">
+                <div class="panel-header" onclick="togglePanel('legendPanel')">
+                    <h3>
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="color: #eab308;"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                        How to read the map
+                    </h3>
+                    <button class="toggle-btn" aria-label="Toggle map guide">
+                        <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" class="chevron"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                </div>
+                <div class="panel-content">
+                    <div class="panel-body">
+                        <div class="panel-body-inner">
+                            Large circles represent estimated ecosystem weight, not verified user counts. The USD number is not
+                            market share; it is a heuristic bridge score showing how directly that domain uses or could use
+                            OpenUSD-style structured 3D worlds. Overlap means there is a real workflow/research bridge. Non-overlap
+                            may indicate a white-space opportunity.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const container = document.getElementById("chart");
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        const cx = width / 2;
+        const cy = height / 2 - 10;
+
+        const domains = [
+            {
+                id: "Entertainment CG",
+                score: 95,
+                usd: 92,
+                x: cx - 250,
+                y: cy + 105,
+                r: 174,
+                color: "#14b8a6",
+                subtitle: "assets · animation · lighting",
+                bullets: [
+                    "Creates cinematic, game, VFX, previs, and virtual-production worlds.",
+                    "Provides mature craft knowledge: layout, lighting, cameras, assets, animation, materials, and style.",
+                    "Becomes useful to world models when scenes are structured, labeled, varied, and simulation-ready.",
+                    "Strong bridge into synthetic data because artists can create rare edge cases and controlled visual variation."
+                ],
+                governance: "No single governing body. The closest hubs are ACM SIGGRAPH for the research/professional community, ASWF for open-source production tools, and Khronos for real-time graphics standards.",
+                links: [
+                    { label: "ACM SIGGRAPH", url: "https://www.siggraph.org/" },
+                    { label: "Academy Software Foundation", url: "https://www.aswf.io/" },
+                    { label: "Khronos Group", url: "https://www.khronos.org/" }
+                ],
+                note: "High overlap with USD because film, VFX, animation, games, and virtual production are the original strength of USD-style scene interchange."
+            },
+            {
+                id: "OpenUSD / USD",
+                score: 92,
+                usd: 100,
+                x: cx - 58,
+                y: cy + 20,
+                r: 168,
+                color: "#f97316",
+                subtitle: "structured scene graph",
+                bullets: [
+                    "Acts as an interchange layer for complex 3D worlds rather than a world model by itself.",
+                    "Can carry hierarchy, variants, references, cameras, materials, animation, and scene composition.",
+                    "Strong overlap with CG, simulation platforms, and emerging digital-twin workflows.",
+                    "Weak direct overlap with JEPA and benchmark worlds unless USD scenes are used to generate training/evaluation data."
+                ],
+                governance: "Main body: Alliance for OpenUSD (AOUSD), an open nonprofit organization focused on standardization, development, evolution, and growth of OpenUSD for interoperable 3D content.",
+                links: [
+                    { label: "OpenUSD official website", url: "https://openusd.org/" },
+                    { label: "OpenUSD GitHub — PixarAnimationStudios/OpenUSD", url: "https://github.com/PixarAnimationStudios/OpenUSD" },
+                    { label: "OpenUSD proposal forum", url: "https://github.com/PixarAnimationStudios/OpenUSD-proposals" },
+                    { label: "Alliance for OpenUSD", url: "https://aousd.org/" },
+                    { label: "AOUSD members", url: "https://aousd.org/members/" },
+                    { label: "NVIDIA OpenUSD developer page", url: "https://developer.nvidia.com/openusd" }
+                ],
+                note: "The bridge circle. It overlaps strongly with entertainment CG, simulation platforms, and digital twins, but only weakly with symbolic benchmarks or JEPA research by itself."
+            },
+            {
+                id: "Simulation Platforms",
+                score: 84,
+                usd: 78,
+                x: cx + 120,
+                y: cy - 46,
+                r: 154,
+                color: "#ec4899",
+                subtitle: "Omniverse · Isaac · Unreal",
+                bullets: [
+                    "Runs interactive environments where agents can observe, act, fail, and try again.",
+                    "Connects USD-style scene structure to physics, sensors, robotics, synthetic data, and digital twins.",
+                    "Provides the bridge from static 3D assets into dynamic worlds.",
+                    "Important for world model research because models need controllable environments for training and evaluation."
+                ],
+                governance: "No single governing body. This domain is platform-led, with NVIDIA Omniverse/Isaac Sim, game engines, robotics simulators, and open simulation research communities.",
+                links: [
+                    { label: "NVIDIA Omniverse", url: "https://www.nvidia.com/en-us/omniverse/" },
+                    { label: "NVIDIA Isaac Sim", url: "https://developer.nvidia.com/isaac/sim" },
+                    { label: "Habitat AI", url: "https://aihabitat.org/" },
+                    { label: "Habitat-Lab GitHub", url: "https://github.com/facebookresearch/habitat-lab" },
+                    { label: "Unreal Engine", url: "https://www.unrealengine.com/" },
+                    { label: "Unity Robotics Hub GitHub", url: "https://github.com/Unity-Technologies/Unity-Robotics-Hub" }
+                ],
+                note: "Strong USD overlap where platforms use scene graphs, simulation-ready assets, synthetic sensors, and composed 3D environments."
+            },
+            {
+                id: "Digital Twins",
+                score: 88,
+                usd: 72,
+                x: cx + 292,
+                y: cy + 112,
+                r: 162,
+                color: "#eab308",
+                subtitle: "real systems · telemetry",
+                bullets: [
+                    "Grounds simulated worlds in real machines, factories, vehicles, buildings, infrastructure, or supply chains.",
+                    "Uses geometry plus live or historical data: sensors, telemetry, failure states, maintenance records, and behavior.",
+                    "Overlaps with USD where 3D scene representation and simulation interoperability matter.",
+                    "Does not always use USD; many digital twins use CAD, BIM, GIS, IoT platforms, or custom industrial systems."
+                ],
+                governance: "Main body: Digital Twin Consortium, which promotes awareness, adoption, interoperability, development, reference architecture, testbeds, and standards requirements for digital twins.",
+                links: [
+                    { label: "Digital Twin Consortium", url: "https://www.digitaltwinconsortium.org/" },
+                    { label: "Definition of a Digital Twin", url: "https://www.digitaltwinconsortium.org/initiatives/the-definition-of-a-digital-twin/" },
+                    { label: "DTC member search", url: "https://www.digitaltwinconsortium.org/dtcmembersearch/" }
+                ],
+                note: "Strong but not total USD overlap. Some digital twins use OpenUSD/Omniverse-style stacks, while many industrial twins use CAD, IoT, BIM, GIS, custom data platforms, or vendor-specific systems."
+            },
+            {
+                id: "World Generation / Marble",
+                score: 68,
+                usd: 35,
+                x: cx - 74,
+                y: cy + 270,
+                r: 132,
+                color: "#a855f7",
+                subtitle: "generated 3D worlds",
+                bullets: [
+                    "Creates explorable 3D spaces from prompts, images, video, or rough spatial inputs.",
+                    "Overlaps with Entertainment CG because it uses the language of layout, lighting, camera, style, and worldbuilding.",
+                    "Only partially overlaps with USD today; exportable structured scenes are the future bridge.",
+                    "Could become a rapid way to create training environments for world models and agents."
+                ],
+                governance: "No standards body yet. The closest official domain reference is World Labs/Marble itself, plus adjacent 3D interchange standards if generated worlds become exportable scenes.",
+                links: [
+                    { label: "World Labs", url: "https://www.worldlabs.ai/" },
+                    { label: "Marble by World Labs", url: "https://www.worldlabs.ai/marble" },
+                    { label: "World Labs documentation", url: "https://docs.worldlabs.ai/" },
+                    { label: "World Labs blog", url: "https://www.worldlabs.ai/blog" }
+                ],
+                note: "Emerging overlap. Generated worlds may export or become USD-like scenes, but this is not yet a mature standardized bridge."
+            },
+            {
+                id: "World Model AI / JEPA",
+                score: 82,
+                usd: 22,
+                x: cx - 20,
+                y: cy - 252,
+                r: 150,
+                color: "#3b82f6",
+                subtitle: "latent prediction",
+                bullets: [
+                    "Learns predictive representations of how the world changes over time.",
+                    "JEPA-style systems do not need USD directly; they can learn from images, video, or observations.",
+                    "Overlaps with simulation when the simulation generates the experience data used for training or evaluation.",
+                    "Future bridge: USD/digital-twin worlds could generate structured video, depth, segmentation, and action data for world models."
+                ],
+                governance: "No dedicated world-model consortium yet. The nearest umbrella organizations are broader AI measurement/safety/benchmark groups, plus individual labs such as Meta, DeepMind, NVIDIA, and World Labs.",
+                links: [
+                    { label: "Meta V-JEPA research page", url: "https://ai.meta.com/research/vjepa/" },
+                    { label: "V-JEPA GitHub — facebookresearch/jepa", url: "https://github.com/facebookresearch/jepa" },
+                    { label: "I-JEPA GitHub — facebookresearch/ijepa", url: "https://github.com/facebookresearch/ijepa" },
+                    { label: "V-JEPA 2 GitHub — facebookresearch/vjepa2", url: "https://github.com/facebookresearch/vjepa2" },
+                    { label: "JEPA World Models GitHub — facebookresearch/jepa-wms", url: "https://github.com/facebookresearch/jepa-wms" },
+                    { label: "NIST AI Consortium", url: "https://www.nist.gov/artificial-intelligence/nist-ai-consortium" },
+                    { label: "MLCommons", url: "https://mlcommons.org/" },
+                    { label: "NVIDIA glossary: world models", url: "https://www.nvidia.com/en-us/glossary/world-models/" }
+                ],
+                note: "Mostly outside USD today. JEPA-style models learn predictive representations from images/video; they do not inherently require USD, though USD scenes could generate training data in the future."
+            },
+            {
+                id: "Benchmark Worlds",
+                score: 58,
+                usd: 10,
+                x: cx - 360,
+                y: cy - 180,
+                r: 112,
+                color: "#22c55e",
+                subtitle: "DoorKey · Crafter",
+                bullets: [
+                    "Benchmark worlds are controlled testbeds for agents and world-model ideas.",
+                    "DoorKey/MiniGrid tests simple symbolic logic: key, door, goal, memory, and sparse rewards.",
+                    "Crafter/Craftax tests richer open-ended survival behavior: resources, tools, health, danger, and long-horizon planning.",
+                    "Mostly outside USD because these are research environments, not production 3D scene graphs."
+                ],
+                governance: "No one umbrella body. MiniGrid is maintained in the Farama ecosystem; Crafter/Craftax are benchmark projects from research communities rather than standards organizations.",
+                links: [
+                    { label: "Farama Foundation", url: "https://farama.org/" },
+                    { label: "MiniGrid documentation", url: "https://minigrid.farama.org/" },
+                    { label: "MiniGrid GitHub — Farama-Foundation/Minigrid", url: "https://github.com/Farama-Foundation/Minigrid" },
+                    { label: "DoorKey environment docs", url: "https://minigrid.farama.org/environments/minigrid/DoorKeyEnv/" },
+                    { label: "Crafter benchmark website", url: "https://danijar.com/project/crafter/" },
+                    { label: "Crafter GitHub — danijar/crafter", url: "https://github.com/danijar/crafter" },
+                    { label: "Craftax GitHub — MichaelTMatthews/Craftax", url: "https://github.com/MichaelTMatthews/Craftax" },
+                    { label: "DreamerV3 GitHub — danijar/dreamerv3", url: "https://github.com/danijar/dreamerv3" }
+                ],
+                note: "Mostly outside USD. DoorKey/MiniGrid and Crafter/Craftax are controlled agent test environments, not USD-based production scenes."
+            }
+        ];
+
+        const overlaps = [
+            {
+                a: "Entertainment CG",
+                b: "OpenUSD / USD",
+                score: 96,
+                x: cx - 155,
+                y: cy + 70,
+                title: "CG → USD",
+                sub: "very strong overlap",
+                meaning: "This overlap means production-quality CG worlds can become structured, reusable, machine-readable scene graphs. It is where artists, modelers, layout artists, lighters, and technical directors connect to OpenUSD pipelines."
+            },
+            {
+                a: "OpenUSD / USD",
+                b: "Simulation Platforms",
+                score: 90,
+                x: cx + 35,
+                y: cy - 10,
+                title: "USD → Simulation",
+                sub: "structured worlds",
+                meaning: "This overlap means a scene is no longer just visual. It can become runnable: physics, sensors, cameras, object hierarchy, materials, and agent-accessible environments."
+            },
+            {
+                a: "Simulation Platforms",
+                b: "Digital Twins",
+                score: 92,
+                x: cx + 210,
+                y: cy + 58,
+                title: "Simulation → Twins",
+                sub: "physical systems",
+                meaning: "This overlap means simulated scenes are tied to real-world assets, telemetry, sensor behavior, maintenance events, and physical-system states."
+            },
+            {
+                a: "OpenUSD / USD",
+                b: "Digital Twins",
+                score: 72,
+                x: cx + 145,
+                y: cy + 138,
+                title: "USD → Twins",
+                sub: "strong, not universal",
+                meaning: "This overlap means OpenUSD can help digital twins become interoperable 3D worlds. It is strong in Omniverse-like workflows, but not universal because many twins still use CAD, BIM, GIS, IoT, or vendor systems."
+            },
+            {
+                a: "World Model AI / JEPA",
+                b: "Simulation Platforms",
+                score: 66,
+                x: cx + 58,
+                y: cy - 150,
+                title: "AI ↔ Simulation",
+                sub: "training/evaluation",
+                meaning: "This overlap means simulations can create the observation/action sequences that world models need to learn prediction, causality, planning, and physical reasoning."
+            },
+            {
+                a: "World Model AI / JEPA",
+                b: "OpenUSD / USD",
+                score: 22,
+                x: cx - 37,
+                y: cy - 108,
+                title: "weak direct USD link",
+                sub: "future bridge",
+                meaning: "This weak overlap means JEPA-style world models do not inherently depend on USD today. The future bridge is using USD worlds to generate structured multimodal training data."
+            },
+            {
+                a: "World Generation / Marble",
+                b: "Entertainment CG",
+                score: 76,
+                x: cx - 170,
+                y: cy + 230,
+                title: "generated worlds",
+                sub: "borrow CG language",
+                meaning: "This overlap means prompt/image/video-to-world tools inherit the concepts of entertainment CG: composition, scale, style, camera language, materials, lighting, and atmosphere."
+            },
+            {
+                a: "World Generation / Marble",
+                b: "OpenUSD / USD",
+                score: 35,
+                x: cx - 70,
+                y: cy + 172,
+                title: "possible export layer",
+                sub: "emerging",
+                meaning: "This overlap is still emerging. It becomes strong only when generated worlds can export clean, structured, editable, simulation-ready scenes."
+            },
+            {
+                a: "Benchmark Worlds",
+                b: "World Model AI / JEPA",
+                score: 62,
+                x: cx - 235,
+                y: cy - 206,
+                title: "benchmarks test agents",
+                sub: "DoorKey → Crafter",
+                meaning: "This overlap means benchmark worlds test whether an agent can learn rules, plan, remember, survive, explore, and act. DoorKey is simple symbolic logic; Crafter is open-ended survival."
+            },
+            {
+                a: "Benchmark Worlds",
+                b: "OpenUSD / USD",
+                score: 10,
+                x: cx - 225,
+                y: cy - 70,
+                title: "little/no USD",
+                sub: "symbolic + 2D worlds",
+                meaning: "This weak/non-overlap means DoorKey, MiniGrid, Crafter, and Craftax generally do not use USD. They are benchmark environments, not interoperable production scene graphs."
+            }
+        ];
+
+        const svg = d3.select("#chart").append("svg").attr("viewBox", [0, 0, width, height]);
+        const defs = svg.append("defs");
+        const graphLayer = svg.append("g").attr("class", "graph-layer");
+
+        const zoom = d3.zoom()
+            .scaleExtent([0.45, 3.2])
+            .on("zoom", event => {
+                graphLayer.attr("transform", event.transform);
+            });
+
+        svg.call(zoom);
+
+        d3.select("#zoomIn").on("click", () => svg.transition().duration(260).call(zoom.scaleBy, 1.28));
+        d3.select("#zoomOut").on("click", () => svg.transition().duration(260).call(zoom.scaleBy, 0.78));
+        d3.select("#resetZoom").on("click", () => svg.transition().duration(320).call(zoom.transform, d3.zoomIdentity));
+
+        domains.forEach((d, i) => {
+            const grad = defs.append("radialGradient")
+                .attr("id", `grad-${i}`)
+                .attr("cx", "50%")
+                .attr("cy", "45%")
+                .attr("r", "70%");
+            grad.append("stop").attr("offset", "0%").attr("stop-color", d.color).attr("stop-opacity", 0.68);
+            grad.append("stop").attr("offset", "100%").attr("stop-color", d.color).attr("stop-opacity", 0.22);
+        });
+
+        const weak = overlaps.filter(d => d.score < 40);
+        graphLayer.selectAll("line.connector")
+            .data(weak)
+            .join("line")
+            .attr("class", "connector")
+            .attr("x1", d => find(d.a).x)
+            .attr("y1", d => find(d.a).y)
+            .attr("x2", d => find(d.b).x)
+            .attr("y2", d => find(d.b).y)
+            .attr("stroke-width", d => Math.max(1, d.score / 12))
+            .attr("opacity", 0.55);
+
+        const circles = graphLayer.selectAll("circle.domain-circle")
+            .data(domains)
+            .join("circle")
+            .attr("class", "domain-circle")
+            .attr("cx", d => d.x)
+            .attr("cy", d => d.y)
+            .attr("r", d => d.r)
+            .attr("fill", (d, i) => `url(#grad-${i})`)
+            .attr("stroke", d => d.color)
+            .attr("stroke-opacity", 0.94)
+            .attr("stroke-width", 3)
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", d => `${d.id}. Click for governing organizations and links.`);
+
+        const labelGroups = graphLayer.selectAll("g.domainText")
+            .data(domains)
+            .join("g")
+            .attr("transform", d => `translate(${d.x}, ${d.y})`);
+
+        labelGroups.append("text").attr("class", "domain-label").attr("y", -8).text(d => shortLabel(d.id));
+        labelGroups.append("text").attr("class", "domain-score").attr("y", 16).text(d => `Weight ${d.score} · USD ${d.usd}`);
+
+        const strongLabels = overlaps.filter(d => d.score >= 40);
+        const og = graphLayer.selectAll("g.overlapText")
+            .data(strongLabels)
+            .join("g")
+            .attr("transform", d => `translate(${d.x}, ${d.y})`);
+
+        og.append("circle")
+            .attr("class", "overlap-hotspot")
+            .attr("r", d => 42 + d.score * 0.22)
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", d => `${d.title}. Click for overlap meaning.`)
+            .on("mousemove", (event, d) => {
+                const sourceColor = find(d.a)?.color || "#1e293b";
+                const targetColor = find(d.b)?.color || sourceColor;
+                tooltip
+                    .style("opacity", 1)
+                    .style("left", `${event.offsetX}px`)
+                    .style("top", `${event.offsetY}px`)
+                    .style("background", `linear-gradient(135deg, ${hexToRgba(sourceColor, 0.8)}, ${hexToRgba(targetColor, 0.8)})`)
+                    .style("border-color", "rgba(255,255,255,0.42)")
+                    .html(`<strong>${d.title}</strong><div class="meta">Overlap score: ${d.score}/100</div><div>${d.meaning}</div><div class="pill">Click to pin overlap details</div>`);
+            })
+            .on("mouseleave", () => tooltip.style("opacity", 0))
+            .on("click", (event, d) => showOverlapDetails(d))
+            .on("keydown", (event, d) => {
+                if (event.key === "Enter" || event.key === " ") showOverlapDetails(d);
+            });
+
+        og.append("text").attr("class", "overlap-label").attr("y", -8).text(d => d.title);
+        og.append("text").attr("class", "overlap-sub").attr("y", 10).text(d => `overlap ${d.score}`);
+
+        function togglePanel(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.toggle("collapsed");
+            }
+        }
+
+        const tooltip = d3.select("#tooltip");
+        const details = d3.select("#detailsBody");
+
+        circles
+            .on("mousemove", (event, d) => {
+                tooltip
+                    .style("opacity", 1)
+                    .style("left", `${event.offsetX}px`)
+                    .style("top", `${event.offsetY}px`)
+                    .style("background", hexToRgba(d.color, 0.95))
+                    .style("border-color", hexToRgba("#ffffff", 0.42))
+                    .html(`<strong>${d.id}</strong><div class="meta">Estimated Weight: ${d.score}/100 · Estimated USD Alignment: ${d.usd}/100</div><div>${d.note}</div><ul>${d.bullets.map(item => `<li>${item}</li>`).join("")}</ul><div class="pill">Click for official links</div>`);
+            })
+            .on("mouseleave", () => tooltip.style("opacity", 0))
+            .on("click", (event, d) => showDetails(d))
+            .on("keydown", (event, d) => {
+                if (event.key === "Enter" || event.key === " ") showDetails(d);
+            });
+
+        function showDetails(d) {
+            const detailsPanel = document.getElementById("detailsPanel");
+            if (detailsPanel) {
+                detailsPanel.classList.remove("collapsed");
+            }
+
+            const linksHtml = d.links.map(link => `<a href="${link.url}" target="_blank" rel="noopener noreferrer">${link.label} ↗</a>`).join("");
+            details.html(`
+                <strong style="font-size: 16px; margin-bottom: 8px; color: #fff; display: block; font-family: 'Plus Jakarta Sans', sans-serif;">${d.id}</strong>
+                <div style="margin-bottom: 12px; font-size: 12.5px; color: #94a3b8;"><span class="swatch" style="background:${d.color}"></span>Estimated Weight: ${d.score}/100 · Estimated USD Alignment: ${d.usd}/100</div>
+                <p style="margin-bottom: 14px;"><strong style="display:inline;color:white;font-size:13px;">Ecosystem Weight</strong> is an estimated placeholder score for maturity, adoption, research visibility, industry momentum, and tool/community activity. <strong style="display:inline;color:white;font-size:13px;">USD Alignment</strong> is an estimated placeholder score for how directly this domain uses or could use OpenUSD-style structured 3D scene data. Replace these with measured proxy data before publishing as statistical research.</p>
+                <div class="pill" style="margin-bottom: 14px;">Official websites, docs, and GitHub links</div>
+                <p style="margin-bottom: 14px; font-weight: 500; color: #e2e8f0;">${d.note}</p>
+                <ul style="margin: 0 0 14px 0; padding-left: 20px; color: #cbd5e1;">${d.bullets.map(item => `<li style="margin-bottom: 6px;">${item}</li>`).join("")}</ul>
+                <p style="margin-bottom: 14px; color: #cbd5e1;">${d.governance}</p>
+                <div class="link-list">${linksHtml}</div>
+            `);
+        }
+
+        function showOverlapDetails(d) {
+            const detailsPanel = document.getElementById("detailsPanel");
+            if (detailsPanel) {
+                detailsPanel.classList.remove("collapsed");
+            }
+
+            details.html(`
+                <strong style="font-size: 16px; margin-bottom: 8px; color: #fff; display: block; font-family: 'Plus Jakarta Sans', sans-serif;">${d.title}</strong>
+                <div style="margin-bottom: 12px; font-size: 12.5px; color: #94a3b8;">Overlap score: ${d.score}/100</div>
+                <p style="margin-bottom: 14px; font-weight: 500; color: #cbd5e1;">${d.meaning}</p>
+                <div class="pill">${d.a} ↔ ${d.b}</div>
+            `);
+        }
+
+        function shortLabel(id) {
+            return id
+                .replace("World Model AI / JEPA", "World Model AI")
+                .replace("World Generation / Marble", "World Generation")
+                .replace("OpenUSD / USD", "OpenUSD");
+        }
+
+        function hexToRgba(hex, alpha = 0.8) {
+            const clean = hex.replace("#", "");
+            const bigint = parseInt(clean, 16);
+            const r = (bigint >> 16) & 255;
+            const g = (bigint >> 8) & 255;
+            const b = bigint & 255;
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        const statsGrid = d3.select("#statsGrid");
+        domains
+            .slice()
+            .sort((a, b) => b.score - a.score)
+            .forEach(d => {
+                statsGrid.append("div").html(`<span class="swatch" style="background:${d.color}"></span>${d.id}`);
+                statsGrid.append("div").text(`Weight ${d.score}`);
+                statsGrid.append("div").text(`USD ${d.usd}`);
+            });
+
+        showDetails(domains.find(d => d.id === "OpenUSD / USD"));
+
+        function makeDraggable(el) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            const header = el.querySelector('.panel-header');
+            
+            if (header) {
+                header.onmousedown = dragMouseDown;
+                header.ontouchstart = dragMouseDown;
+            } else {
+                el.onmousedown = dragMouseDown;
+                el.ontouchstart = dragMouseDown;
+            }
+
+            function dragMouseDown(e) {
+                e = e || window.event;
+                // Don't drag if clicking toggle buttons, links, or internal interactive swatches
+                if (e.target.closest('.toggle-btn') || e.target.closest('a') || e.target.closest('button')) {
+                    return;
+                }
+                
+                if (e.type !== 'touchstart') {
+                    e.preventDefault();
+                }
+                
+                if (e.type === 'touchstart') {
+                    pos3 = e.touches[0].clientX;
+                    pos4 = e.touches[0].clientY;
+                } else {
+                    pos3 = e.clientX;
+                    pos4 = e.clientY;
+                }
+                
+                document.onmouseup = closeDragElement;
+                document.ontouchend = closeDragElement;
+                document.onmousemove = elementDrag;
+                document.ontouchmove = elementDrag;
+                
+                el.classList.add('dragging');
+            }
+
+            function elementDrag(e) {
+                e = e || window.event;
+                let clientX, clientY;
+                
+                if (e.type === 'touchmove') {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                    e.preventDefault();
+                }
+                
+                pos1 = pos3 - clientX;
+                pos2 = pos4 - clientY;
+                pos3 = clientX;
+                pos4 = clientY;
+                
+                let newTop = el.offsetTop - pos2;
+                let newLeft = el.offsetLeft - pos1;
+                
+                // Screen constraints to avoid getting panels stuck off-screen
+                const rect = el.getBoundingClientRect();
+                const margin = 10;
+                
+                if (newTop < margin) newTop = margin;
+                if (newTop + rect.height > window.innerHeight - margin) {
+                    newTop = window.innerHeight - rect.height - margin;
+                }
+                if (newLeft < margin) newLeft = margin;
+                if (newLeft + rect.width > window.innerWidth - margin) {
+                    newLeft = window.innerWidth - rect.width - margin;
+                }
+                
+                el.style.bottom = 'auto';
+                el.style.right = 'auto';
+                el.style.top = newTop + "px";
+                el.style.left = newLeft + "px";
+            }
+
+            function closeDragElement() {
+                document.onmouseup = null;
+                document.ontouchend = null;
+                document.onmousemove = null;
+                document.ontouchmove = null;
+                el.classList.remove('dragging');
+            }
+        }
+
+        // Apply draggability to the panels
+        makeDraggable(document.getElementById("statsPanel"));
+        makeDraggable(document.getElementById("legendPanel"));
+        makeDraggable(document.getElementById("detailsPanel"));
+
+        function find(id) {
+            return domains.find(d => d.id === id);
+        }
+    </script>
+</body>
+
+</html>
